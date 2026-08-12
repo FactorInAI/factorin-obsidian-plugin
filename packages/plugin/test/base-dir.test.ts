@@ -1,12 +1,12 @@
-import { testKit } from '@hesprs/sync-engine-sdk/dev';
 import { test, expect } from 'bun:test';
-import baseDirWrapper from '@/base-dir';
+import { testKit } from '@/sdk/dev';
+import prefixWrapper from '@/sdk/prefix';
 
 const { bytes, file, fs: testFs, stream } = testKit;
 
 test('base-dir shim rewrites keys relative to its base', async () => {
 	const remote = testFs({ uid: 'remote' });
-	const shim = baseDirWrapper(remote.fs, '/base');
+	const shim = prefixWrapper(remote.fs, '/base');
 
 	expect(shim.getUid()).toBe('remote~base/');
 

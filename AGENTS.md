@@ -12,7 +12,7 @@ Study the structure of other modules when working on modules. (Upstream's `docs/
 
 - **TypeScript 7** as programming language
 - **Bun** as its package manager and task runner
-- **Turbo** for monorepo management
+- **Turbo** for monorepo orchestration
 - **Tsdown** for building
 - **Oxlint and Oxfmt** for linting and formatting
 - **Solid.js** and **TailwindCSS** (via UnoCSS) for UI
@@ -37,6 +37,7 @@ Study the structure of other modules when working on modules. (Upstream's `docs/
 
 - Plugin & module SDK: `packages/plugin/`, package name `@hesprs/sync-engine-sdk`, `dev` builds SDK.
 - WebDAV module: `packages/webdav/`, package name `webdav`.
+- S3 module: `packages/s3/`, package name `s3`.
 - Encryption module: `packages/encryption/`, package name `encryption`.
 - Shared utils: `packages/shared/`, package name `@repo/shared`.
 - Factor.In module: `packages/factorin/`, package name `@factorin/module` — all Factor.In code and brand assets.
@@ -47,9 +48,10 @@ Study the structure of other modules when working on modules. (Upstream's `docs/
 
 - For mobile compatibility, Node.js API prohibited.
 - Sentence case for UI text.
+- Module-specific behavior should not pollute plugin core.
 - All Obsidian API mocks go `packages/shared/src/obsidian-mock.ts`.
 - Use inline Tailwind CSS for common styling, only use semantic CSS for animations and complex compositions.
 - When any function or class needs to use `Context` as argument, prefer structural typing instead of direct `Context`.
 - Excluding main plugin and shared utils, all packages are modules, they use the SDK and follow unified module structure.
 - `null` forbidden, use `undefined` consistently.
-- Lint warnings must be cleared.
+- Lint warnings must be cleared, except time-bounded ones (TODO with date, deprecated API for compat)

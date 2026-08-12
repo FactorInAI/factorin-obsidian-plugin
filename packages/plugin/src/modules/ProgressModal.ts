@@ -10,7 +10,7 @@ import renderFailedTasks from '@/components/render-failed-tasks';
 import renderProgress from '@/components/render-progress';
 import roundPercent from '@/utils/round-percent';
 import type { Dispatch, On } from './EventBus';
-import type { Translate } from './I18n';
+import type { Fragment, Translate } from './I18n';
 import type { SyncStage } from './Observability';
 import type { FailedTaskInfo, TaskInfo } from './Sync';
 
@@ -49,14 +49,11 @@ export default class ProgressModal extends Modal {
 				if (trigger === 'manual') this.open();
 				this.renderHideStop();
 			}),
-			ctx.on('executionStarted', () => {
-				failedTasks.length = 0;
-				this.renderHideStop();
-			}),
+			ctx.on('executionStarted', this.renderHideStop),
 			ctx.on('taskFailed', (task) => failedTasks.push(task)),
 			ctx.on('syncTerminated', () => {
 				this.renderDone();
-				if (failedTasks.length === 0) return;
+				if (!failedTasks.length) return;
 				if (!this.opening) {
 					this.open();
 					this.renderDone();
@@ -64,6 +61,7 @@ export default class ProgressModal extends Modal {
 				this.description?.setText(this.t('failedTasksDescription'));
 				renderFailedTasks(this.detailContainer as HTMLDivElement, failedTasks);
 				this.showDetails();
+				failedTasks.length = 0;
 			}),
 			ctx.on('requestConfirmDelete', (tasks) => {
 				let shouldClose = false;
@@ -122,7 +120,7 @@ export default class ProgressModal extends Modal {
 		completed: string;
 		failedTasksDescription: string;
 		confirmDeleteDescription: string;
-		confirmTasksDescription: string;
+		confirmTasksDescription: Fragment;
 		hide: string;
 		confirm: string;
 		cancel: string;
@@ -244,7 +242,7 @@ export default class ProgressModal extends Modal {
 						percent: 100,
 						total: 0,
 					};
-				else return { current: this.t('failed') };
+				return { current: this.t('failed') };
 			},
 			{ deps: [this.ctx.walkProgress, this.ctx.syncStage, this.ctx.executionProgress] },
 		);
@@ -271,10 +269,6 @@ export default class ProgressModal extends Modal {
 		this.opening = true;
 	}
 
-	private readonly cleanup = (callbacks: Array<() => void>) => {
-		while (callbacks.length) callbacks.shift()?.();
-	};
-
 	root = {
 		hideProgress: this.close.bind(this),
 		showProgress: () => {
@@ -295,6 +289,6 @@ export default class ProgressModal extends Modal {
 
 	dispose() {
 		this.onClose();
-		this.cleanup(this.moduleCleanupCallbacks);
+		this.moduleCleanupCallbacks.splice(0).forEach((fn) => fn());
 	}
 }

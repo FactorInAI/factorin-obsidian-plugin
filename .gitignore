@@ -3,11 +3,13 @@ test-files
 .ignore
 .obsidian
 .trash
+.agents
 .obsidianignore
 Sync Engine Logs
 .vscode
-**/dist-plugin
 **/dist
 **/.turbo
 **/node_modules
 **/cache
+!packages/plugin/dist
+packages/plugin/dist/**/*.js

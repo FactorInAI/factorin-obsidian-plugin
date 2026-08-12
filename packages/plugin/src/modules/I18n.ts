@@ -108,7 +108,7 @@ export default class I18n {
 		const i18n = this.i18n as Translations;
 		const value = i18n[key];
 		if (typeof value === 'string') {
-			if (params) return interpolate(value, params as never);
+			if (params) return interpolate(value, params as InterpolationValues);
 			return value;
 		}
 		if (typeof value === 'function')
@@ -123,7 +123,7 @@ export default class I18n {
 
 function interpolate(template: string, params?: InterpolationValues): string {
 	if (params === undefined) return template;
-	return template.replace(/\{\{\s*(?<key>[^{}\s]+)\s*\}\}/g, (match, key: string) => {
+	return template.replaceAll(/\{\{\s*(?<key>[^\{\}\s]+)\s*\}\}/gv, (match, key: string) => {
 		const value = params[key];
 		return value === undefined ? match : String(value);
 	});

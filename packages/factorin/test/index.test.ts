@@ -112,8 +112,10 @@ describe('Factor.In module', () => {
 		const { module } = createModule();
 		const calls: Array<string> = [];
 		const queue = (module as unknown as { cleanup: Array<() => void> }).cleanup;
-		queue.push(() => calls.push('first'));
-		queue.push(() => calls.push('second'));
+		queue.push(
+			() => calls.push('first'),
+			() => calls.push('second'),
+		);
 
 		module.dispose();
 		expect(calls).toEqual(['first', 'second']);

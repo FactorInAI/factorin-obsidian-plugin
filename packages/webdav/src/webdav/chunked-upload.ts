@@ -1,5 +1,6 @@
 import type { Binary, Request, Stat } from '@hesprs/sync-engine-sdk';
 import { concatBinary } from '@repo/shared/binary';
+import { encodeURIComponent3986 } from '@repo/shared/path';
 import { buildUrl, getFileUid, getHeader } from './utils';
 
 const NEXTCLOUD_CHUNK_SIZE = 5 * 1024 * 1024;
@@ -14,7 +15,7 @@ type NextcloudChunkedUploadOptions = {
 };
 
 function getUploadEndpoint(endpoint: string, username: string) {
-	const encodedUsername = encodeURIComponent(username);
+	const encodedUsername = encodeURIComponent3986(username);
 	const filesMarker = '/files/';
 	const filesMarkerIndex = endpoint.lastIndexOf(filesMarker);
 	return filesMarkerIndex === -1
@@ -46,29 +47,17 @@ export default async function writeNextcloudChunkedUpload(
 	const inFlight = new Set<Promise<void>>();
 	let nextChunkNumber = 1;
 	let pending = new Uint8Array(0);
-	let failed: Error | undefined;
 
 	const trackUpload = (promise: Promise<void>) => {
 		inFlight.add(promise);
-		promise
-			.catch(
-				(error: unknown) =>
-					(failed ??=
-						error instanceof Error
-							? error
-							: new Error(String(error), { cause: error })),
-			)
-			.finally(() => {
-				inFlight.delete(promise);
-			})
-			.catch(() => {});
+		promise.then(
+			() => inFlight.delete(promise),
+			() => {},
+		);
 	};
 
 	const waitForSlot = async () => {
-		while (inFlight.size >= NEXTCLOUD_MAX_CONCURRENT) {
-			await Promise.race(inFlight);
-			if (failed) throw failed;
-		}
+		while (inFlight.size >= NEXTCLOUD_MAX_CONCURRENT) await Promise.race(inFlight);
 	};
 
 	const uploadChunk = async (chunkNumber: number, chunk: Binary) => {
@@ -85,7 +74,6 @@ export default async function writeNextcloudChunkedUpload(
 	};
 
 	const enqueueChunk = async (chunk: Binary) => {
-		if (failed) throw failed;
 		await waitForSlot();
 		const chunkNumber = nextChunkNumber;
 		nextChunkNumber += 1;
@@ -101,7 +89,6 @@ export default async function writeNextcloudChunkedUpload(
 
 		while (true) {
 			const { done, value: chunk } = await reader.read();
-			if (failed) throw failed;
 			if (done) break;
 			pending = concatBinary(pending, chunk);
 			while (pending.byteLength >= NEXTCLOUD_CHUNK_SIZE) {
@@ -113,7 +100,6 @@ export default async function writeNextcloudChunkedUpload(
 
 		if (pending.byteLength > 0) await enqueueChunk(pending);
 		await Promise.all(inFlight);
-		if (failed) throw failed;
 
 		const response = await options.request({
 			headers: { Authorization: options.auth, Destination: destination },

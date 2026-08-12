@@ -23,13 +23,13 @@ lifecycle around it is ours.
 
 ## The pin
 
-|                     |                                                  |
-| ------------------- | ------------------------------------------------ |
-| Upstream repository | `https://github.com/hesprs/obsidian-webdav-sync` |
-| Branch              | `feat/fs`                                        |
-| Commit              | `71ffb12`                                        |
-| Version             | `3.0.0-beta-18`                                  |
-| Source path         | `packages/webdav/src/`                           |
+|                     |                                          |
+| ------------------- | ---------------------------------------- |
+| Upstream repository | `https://github.com/hesprs/sync-engine`  |
+| Branch              | `main`                                    |
+| Commit              | `b942277`                                 |
+| Version             | `3.0.5`                                   |
+| Source path         | `packages/webdav/src/`                    |
 
 That is the repository's recorded upstream base — `factorin.upstream` in the root
 `package.json`, and the reset commit named in `FACTOR.IN.md` § "History: the pre-v3
@@ -50,10 +50,14 @@ no fetch, no remote, no vendor tarball.
 | `read-stream.ts`                  | `packages/webdav/src/webdav/read-stream.ts`      |
 | `check-connection.ts`             | `packages/webdav/src/webdav/check-connection.ts` |
 | `utils.ts`                        | `packages/webdav/src/webdav/utils.ts`            |
-| `parse-xml.ts`                    | `packages/webdav/src/parse-xml.ts`               |
-| `base-dir.ts`                     | `packages/webdav/src/base-dir.ts`                |
+| `parse-xml.ts`                    | `packages/shared/src/parse-xml.ts`               |
+| `base-dir.ts`                     | _frozen fork copy — see note below_              |
 | `../../../test/fs-webdav.test.ts` | `packages/webdav/test/fs-webdav.test.ts`         |
 | `../../../test/base-dir.test.ts`  | `packages/webdav/test/base-dir.test.ts`          |
+
+### `base-dir.ts` is now a frozen fork copy
+
+As of `3.0.5` upstream **deleted** `packages/webdav/src/base-dir.ts` and promoted the base-directory shim into the SDK as `packages/plugin/src/sdk/prefix.ts` (`prefixWrapper`), with its test relocated to `packages/plugin/test/base-dir.test.ts`. There is no longer an upstream file at the old path to diff against. Factor.In is one-account-one-library and always syncs the account root, so `baseDirectory` is always empty and the wrapper is skipped (`backend/index.ts`) — the code is dead weight kept only to preserve the option. So our `base-dir.ts` (and its `base-dir.test.ts`) are frozen: they no longer track any upstream file. If Factor.In ever grows a real base-directory feature, re-vendor from `sdk/prefix.ts` rather than resurrecting the deleted path.
 
 ## What was deliberately **not** copied
 
@@ -79,9 +83,11 @@ to upstream** — that is the property that makes the refresh a clean diff, so k
    FS core touches, copied verbatim from `packages/plugin/src/{types,fs/interface,
 modules/Registrar}.ts`; its doc comment carries the full table and rationale.
 
-2. **`@/parse-xml` → `./parse-xml`** in `fs.ts`. Upstream's `parse-xml.ts` sits one level
-   up from its `webdav/` directory and is reached through that package's `@/*` alias; here
-   everything is in one directory.
+2. **`@repo/shared/parse-xml` → `./parse-xml`** in `fs.ts`. As of `3.0.5` upstream reaches
+   `parseXML` from `@repo/shared/parse-xml` (it moved from `packages/webdav/src/` into the
+   shared package); we keep a vendored copy in this directory, so the specifier is rewritten
+   to the local `./parse-xml`. (The test mocks the same local path — `@/backend/webdav/parse-xml`
+   — where upstream's test now mocks `@repo/shared/parse-xml`.)
 
 Both rewrites move an import between oxfmt's sort groups, so **the import _block_ will not
 match upstream's line-for-line even though the bodies do** — `./types` and `./parse-xml`
@@ -103,20 +109,20 @@ copy would drift silently.
 
 Vendored code never conflicts, so nothing tells you it went stale. Step 3 of
 `FACTOR.IN.md` § "Taking an upstream update" exists to force the check. After
-`git merge upstream/feat/fs`:
+`git merge upstream/main`:
 
 ```sh
 # 1. What moved upstream since the pin?
-git diff 71ffb12..HEAD -- packages/webdav/src/webdav packages/webdav/src/parse-xml.ts \
-                          packages/webdav/src/base-dir.ts packages/webdav/test
+git diff b942277..HEAD -- packages/webdav/src/webdav packages/shared/src/parse-xml.ts \
+                          packages/webdav/test
 
 # 2. What does our copy already differ by? (expect only the two import rewrites above)
 for f in fs chunked-upload read-stream check-connection utils; do
   git diff --no-index packages/webdav/src/webdav/$f.ts \
                       packages/factorin/src/backend/webdav/$f.ts
 done
-git diff --no-index packages/webdav/src/parse-xml.ts packages/factorin/src/backend/webdav/parse-xml.ts
-git diff --no-index packages/webdav/src/base-dir.ts  packages/factorin/src/backend/webdav/base-dir.ts
+git diff --no-index packages/shared/src/parse-xml.ts packages/factorin/src/backend/webdav/parse-xml.ts
+# base-dir.ts has no upstream counterpart any more (see the frozen-fork note above)
 ```
 
 Then, for each hunk step 1 reports:

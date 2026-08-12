@@ -20,22 +20,22 @@
 		"tests": "bun --bun turbo run tests"
 	},
 	"devDependencies": {
-		"@tsdown/css": "^0.22.7",
+		"@tsdown/css": "^0.22.14",
 		"@types/bun": "^1.3.14",
-		"obsidian": "latest",
-		"oxfmt": "^0.61.0",
-		"oxlint": "^1.76.0",
+		"obsidian": "^1.13.1",
+		"oxfmt": "^0.62.0",
+		"oxlint": "^1.77.0",
 		"oxlint-tsgolint": "^7.0.2001",
-		"tsdown": "^0.22.7",
-		"turbo": "^2.10.5",
+		"tsdown": "^0.22.14",
+		"turbo": "^2.10.8",
 		"typescript": "^7.0.2"
 	},
 	"packageManager": "bun@1.3.13",
 	"factorin": {
 		"upstream": {
-			"repository": "https://github.com/hesprs/obsidian-webdav-sync",
-			"branch": "feat/fs",
-			"baseVersion": "3.0.0-beta-18"
+			"repository": "https://github.com/hesprs/sync-engine",
+			"branch": "main",
+			"baseVersion": "3.0.5"
 		}
 	}
 }

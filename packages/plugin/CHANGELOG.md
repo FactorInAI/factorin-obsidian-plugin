@@ -2,6 +2,49 @@
 
 All notable changes to this project will be documented in this file.
 
+## Sync Engine v3.0.5 - 2026-08-12
+
+- Fixed the bug that non-root hidden files and folders cannot be discovered in syncing by @pedrovillalobos.
+- Improved module card display and adjusted panel size on mobile by @hesprs.
+- Made log export directory configurable by @hesprs.
+
+## Sync Engine v3.0.4 - 2026-08-10
+
+- Fixed the bug that "Rename and keep both" conflict resolution strategy duplicates content locally instead of propagate over remote.
+- Fixed the bugs that improper inclusion and exclusion rules can sync excluded empty folders.
+- Added guard to stop asymmetric storage early when the remote doesn't seem to be in asymmetric shape.
+
+## Sync Engine v3.0.3 - 2026-08-09
+
+- Fixed the bug that selecting "Show installed only" in module management modal doesn't show installed but disabled modules.
+- Fixed the bug that when a backend is unselected, setting encryption or asymmetric storage does nothing.
+- Removed `Clear all records` button as it is confusing and dangerous.
+- Fixed WebDAV check connection doesn't specify `Content-Type`.
+- Added more colors to the confirmation file tree to distinguish local and remote operations more distinctively.
+- Fixed the bug that causes mobile sync toast notice to stack and never clear.
+- Fixed the S3 SigV4 mismatch when synced file names contain RFC 3986 added unreserved characters.
+- Added Russian and Traditional Chinese translations for all modules.
+
+## Sync Engine v3.0.2 - 2026-08-07
+
+- Animate status bar icon when a sync is running.
+- Fixed plugin review false positives caused by incomplete type info and wrong dist folder.
+
+## Sync Engine v3.0.1 - 2026-08-07
+
+- Fixed plugin review failure cause by outdated lock file.
+
+## Sync Engine v3.0.0 - 2026-08-07
+
+### Complete Rewrite from Ground Up
+
+- Completely rewritten the plugin with new modular architecture and extend support to all kinds of backends.
+- Renamed to **Sync Engine**.
+- The plugin now transitions from a plugin to a platform: it allows module extension without modifying the plugin source, and provides comprehensive documentation and API on developing a module.
+- Sync Engine also extends beyond WebDAV with the **S3-compatible backend support**, more backends like Google Drive and Dropbox will become as easy as writing a module.
+- Plugin performance is greatly improved, enhancements include faster startup, and [Anchored Asymmetric Storage](https://sync.consensia.cc/deep-dive/asymmetric-storage) that accelerates every sync, [benchmarks show that Sync Engine is around 100x faster than Remotely Save in daily sync scenario](https://sync.consensia.cc/usage/benchmark#webdav-performance).
+- Countless of stability improvements and bug fixes.
+
 ## Obsidian WebDAV Sync v2.5.13 - 2026-07-29
 
 - Fixed the bug that causes encrypted fast sync to fail and create duplicated files.

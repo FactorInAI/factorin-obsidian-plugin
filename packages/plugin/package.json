@@ -1,6 +1,7 @@
 {
 	"name": "@hesprs/sync-engine-sdk",
-	"version": "3.0.0",
+	"version": "3.0.5",
+	"description": "Official SDK for developing modules targeting Sync Engine, the extensible Obsidian syncing plugin.",
 	"keywords": [
 		"obsidian-plugin",
 		"sdk",
@@ -25,42 +26,43 @@
 	"type": "module",
 	"sideEffects": false,
 	"module": "./dist/index.js",
-	"types": "./dist/index.d.ts",
+	"types": "./dist/index.spec.d.ts",
 	"exports": {
 		".": {
-			"types": "./dist/index.d.ts",
+			"types": "./dist/index.spec.d.ts",
 			"default": "./dist/index.js"
 		},
 		"./dev": {
-			"types": "./dist/dev.d.ts",
+			"types": "./dist/dev.spec.d.ts",
 			"default": "./dist/dev.js"
 		}
 	},
 	"publishConfig": {
-		"access": "public"
+		"access": "public",
+		"provenance": true
 	},
 	"scripts": {
 		"dev:plugin": "MODE=dev BUILD=plugin tsdown",
 		"build:plugin": "BUILD=plugin tsdown",
-		"dev": "MODE=dev tsdown",
-		"compile": "tsdown",
+		"dev": "MODE=dev PASS=dts tsdown && MODE=dev tsdown",
+		"compile": "PASS=dts tsdown && tsdown",
 		"fix": "oxlint --silent --fix && oxfmt",
 		"check": "tsc && oxlint && oxfmt --check",
 		"tests": "bun --preload=./test/mocks test"
 	},
 	"dependencies": {
-		"obsidian": "latest"
+		"obsidian": "^1.13.1"
 	},
 	"devDependencies": {
 		"@factorin/module": "workspace:*",
 		"@repo/shared": "workspace:*",
 		"@unocss/postcss": "^66.7.5",
-		"postcss-merge-rules": "^8.0.1",
+		"postcss-merge-rules": "^8.0.2",
 		"solid-js": "^1.9.13",
 		"synthkernel": "./synthkernel.tgz",
 		"uni-kv": "../../uni-kv.tgz",
 		"unocss": "^66.7.5",
 		"unplugin-solid": "^2.0.0",
-		"verkit": "^0.3.1"
+		"verkit": "^0.3.2"
 	}
 }

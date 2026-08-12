@@ -18,10 +18,6 @@ import Scheduler from './modules/Scheduler';
 import Storage from './modules/Storage';
 import Sync from './modules/Sync';
 
-function createGlobMatchOptions(expr: string) {
-	return { caseSensitive: false, expr };
-}
-
 const internalModules = [
 	EventBus,
 	I18n,
@@ -95,15 +91,22 @@ export default class SyncEngine extends Plugin {
 				'**/__MACOSX',
 				'**/desktop.ini',
 				'**/Thumbs.db',
-				'**/.trash',
 				'**/~$*.doc',
 				'**/~$*.docx',
 				'**/~$*.ppt',
 				'**/~$*.pptx',
 				'**/~$*.xls',
 				'**/~$*.xlsx',
+				'.trash',
 				this.app.vault.configDir,
-			].map(createGlobMatchOptions),
+			].map((expr) => ({ caseSensitive: false, expr })),
+			/*
+			 * Factor.In — FORK EDIT (documents/overview.md §5.1). Rebrand the log-export
+			 * directory: upstream defaults it to 'Sync Engine Logs/', which would appear
+			 * as a folder in the user's vault. "Sync Engine" must never reach a user-facing
+			 * surface (FACTOR.IN.md § Plugin identity), so the branded build names it ours.
+			 */
+			exportLogsDirectory: 'Factor.In Logs/',
 			/*
 			 * Factor.In — FORK EDIT (documents/overview.md §5.1, §6.2, §11).
 			 * The connect flow's persisted state: internal modules don't get the
@@ -141,8 +144,8 @@ export default class SyncEngine extends Plugin {
 			remoteFs: 'factorin',
 			scheduledSync: { ...FACTORIN_CONFIG_FALLBACKS.scheduledSync },
 			startupSync: { ...FACTORIN_CONFIG_FALLBACKS.startupSync },
+			...((await this.loadData()) as Record<string, unknown>),
 		};
-		Object.assign(settings, await this.loadData());
 
 		migrateGlobMatchRules(settings);
 
@@ -179,7 +182,7 @@ export default class SyncEngine extends Plugin {
 		this.context = undefined;
 	}
 
-	readonly saveSettings = async () => await this.saveData(this.settings);
+	readonly saveSettings = () => this.saveData(this.settings);
 }
 
 // TODO: remove after August 20

@@ -1,7 +1,8 @@
+import type { ListedFiles } from 'obsidian';
 import testKit from '$/test-kit';
 import { expect, test } from 'bun:test';
-import { App } from 'obsidian';
-import type { RootFs } from '@/fs';
+import { App, TFile, TFolder } from 'obsidian';
+import type { RootFs, VaultRequest } from '@/fs';
 import type { MaybePromise } from '@/types';
 import { createVaultRequest, VaultFs } from '@/fs';
 
@@ -46,29 +47,58 @@ type VaultHarness = {
 	calls: VaultCalls;
 	control: VaultControl;
 	fs: RootFs;
+	request: VaultRequest;
 };
 
 type VaultHarnessOptions = {
 	config?: { trashOption?: 'local' };
 	control?: Partial<VaultControl>;
-	list?: Record<string, { files: Array<string>; folders: Array<string> }>;
+	list?: Record<string, ListedFiles>;
 	stats?: Record<string, VaultFixtureStat | undefined>;
+	// Obsidian's in-memory file tree, which never contains hidden entries
+	tree?: Record<string, ListedFiles>;
 	trashSystem?: Record<string, boolean>;
 };
 
+function createCachedTree(options: VaultHarnessOptions): Map<string, TFile | TFolder> {
+	const cached = new Map<string, TFile | TFolder>();
+	const toFile = (path: string) => {
+		const stat = options.stats?.[path];
+		return Object.assign(new TFile(), {
+			path,
+			stat: { ctime: 0, mtime: stat?.mtime ?? 0, size: stat?.size ?? 0 },
+		});
+	};
+	for (const [path, { files, folders }] of Object.entries(options.tree ?? {})) {
+		const children = files.map(toFile);
+		for (const child of children) cached.set(child.path, child);
+		cached.set(
+			path,
+			Object.assign(new TFolder(), {
+				children: [
+					...folders.map((child) => Object.assign(new TFolder(), { path: child })),
+					...children,
+				],
+				path,
+			}),
+		);
+	}
+	return cached;
+}
+
 function createVaultControl(options: VaultHarnessOptions): VaultControl {
 	return {
-		appendBinary: async () => undefined,
-		exists: async () => false,
-		list: async (path: string) => options.list?.[path] ?? { files: [], folders: [] },
-		mkdir: async () => undefined,
-		readBinary: async () => new ArrayBuffer(0),
-		remove: async () => undefined,
-		rename: async () => undefined,
-		stat: async (path: string) => options.stats?.[path],
-		trashLocal: async () => undefined,
-		trashSystem: async (path: string) => options.trashSystem?.[path] ?? true,
-		writeBinary: async () => undefined,
+		appendBinary: () => {},
+		exists: () => false,
+		list: (path: string) => options.list?.[path] ?? { files: [], folders: [] },
+		mkdir: () => {},
+		readBinary: () => new ArrayBuffer(0),
+		remove: () => {},
+		rename: () => {},
+		stat: (path: string) => options.stats?.[path],
+		trashLocal: () => {},
+		trashSystem: (path: string) => options.trashSystem?.[path] ?? true,
+		writeBinary: () => {},
 		...options.control,
 	};
 }
@@ -89,73 +119,68 @@ function createVaultStub(options: VaultHarnessOptions): VaultHarness {
 	};
 	const control = createVaultControl(options);
 	const adapter = {
-		appendBinary: async (path: string, data: ArrayBuffer) => {
+		appendBinary: (path: string, data: ArrayBuffer) => {
 			calls.appendBinary.push([path, textDecoder.decode(data)]);
-			return await control.appendBinary(path, data);
+			return control.appendBinary(path, data);
 		},
-		exists: async (path: string) => {
+		exists: (path: string) => {
 			calls.exists.push(path);
-			return await control.exists(path);
+			return control.exists(path);
 		},
-		list: async (path: string) => {
+		list: (path: string) => {
 			calls.list.push(path);
-			return await control.list(path);
+			return control.list(path);
 		},
-		mkdir: async (path: string) => {
+		mkdir: (path: string) => {
 			calls.mkdir.push(path);
-			return await control.mkdir(path);
+			return control.mkdir(path);
 		},
-		readBinary: async (path: string) => {
+		readBinary: (path: string) => {
 			calls.readBinary.push(path);
-			return await control.readBinary(path);
+			return control.readBinary(path);
 		},
-		remove: async (path: string) => {
+		remove: (path: string) => {
 			calls.remove.push(path);
-			return await control.remove(path);
+			return control.remove(path);
 		},
-		rename: async (path: string, newPath: string) => {
+		rename: (path: string, newPath: string) => {
 			calls.rename.push([path, newPath]);
-			return await control.rename(path, newPath);
+			return control.rename(path, newPath);
 		},
-		stat: async (path: string) => {
+		stat: (path: string) => {
 			calls.stat.push(path);
-			return await control.stat(path);
+			return control.stat(path);
 		},
-		trashLocal: async (path: string) => {
+		trashLocal: (path: string) => {
 			calls.trashLocal.push(path);
-			return await control.trashLocal(path);
+			return control.trashLocal(path);
 		},
-		trashSystem: async (path: string) => {
+		trashSystem: (path: string) => {
 			calls.trashSystem.push(path);
-			return await control.trashSystem(path);
+			return control.trashSystem(path);
 		},
-		writeBinary: async (path: string, data: ArrayBuffer) => {
+		writeBinary: (path: string, data: ArrayBuffer) => {
 			calls.writeBinary.push([path, textDecoder.decode(data)]);
-			return await control.writeBinary(path, data);
+			return control.writeBinary(path, data);
 		},
 	};
 
+	const cached = createCachedTree(options);
 	const app = {
-		metadataCache: {
-			inProgressTaskCount: 0,
-		},
-		// Factor.In — FORK EDIT: upstream's fs-vault harness omits `workspace`, but the
-		// Obsidian-1.13 `canUseCache` in vault/request.ts reads `workspace.layoutReady`
-		// unguarded, so every VaultFs op throws here. Report upstream; drop on their fix.
-		workspace: {
-			layoutReady: true,
-		},
 		vault: {
 			adapter,
 			config: options.config,
-			getAbstractFileByPath: () => {},
+			getAbstractFileByPath: (path: string) => cached.get(path),
 		},
+		workspace: { layoutReady: true },
 	} as unknown as App;
+	const request = createVaultRequest(app);
 
 	return {
 		calls,
 		control,
-		fs: new VaultFs(createVaultRequest(app), 'Vault Name'),
+		fs: new VaultFs(request, 'Vault Name'),
+		request,
 	};
 }
 
@@ -181,12 +206,12 @@ test('stat should normalize root, file, and folder keys', async () => {
 test('write should return refreshed file uid from stat', async () => {
 	const vault = createVaultStub({
 		stats: {
-			'note.md': { mtime: 456, size: 11, type: 'file' },
+			'note.md': { mtime: 456, size: 5, type: 'file' },
 		},
 	});
 	const data = bytes('hello');
 
-	expect(await vault.fs.write('note.md', data, file('note.md'))).toBe('456~11');
+	expect(await vault.fs.write('note.md', data, file('note.md'))).toBe('456~5');
 	expect(vault.calls.writeBinary).toStrictEqual([['note.md', 'hello']]);
 	expect(vault.calls.stat).toStrictEqual(['note.md']);
 });
@@ -255,4 +280,56 @@ test('list should DFS descendants and exclude queried root', async () => {
 		'root.md',
 	]);
 	expect(stats.some(({ key }) => key === '/')).toBe(false);
+});
+
+// Hidden entries live on disk but never appear in Obsidian's in-memory file tree
+const HIDDEN_OPTIONS: VaultHarnessOptions = {
+	list: {
+		'/': { files: ['root.md', '.hidden-root.md'], folders: ['folder'] },
+		folder: { files: ['folder/note.md', 'folder/.hidden.md'], folders: ['folder/.hidden'] },
+		'folder/.hidden': { files: ['folder/.hidden/inner.md'], folders: [] },
+	},
+	stats: {
+		'.hidden-root.md': { mtime: 5, size: 5, type: 'file' },
+		'folder/.hidden.md': { mtime: 2, size: 2, type: 'file' },
+		'folder/.hidden/inner.md': { mtime: 3, size: 3, type: 'file' },
+		'folder/note.md': { mtime: 4, size: 4, type: 'file' },
+		'root.md': { mtime: 1, size: 1, type: 'file' },
+	},
+	tree: {
+		'/': { files: ['root.md'], folders: ['folder'] },
+		folder: { files: ['folder/note.md'], folders: [] },
+	},
+};
+
+const HIDDEN_KEYS = [
+	'.hidden-root.md',
+	'folder/',
+	'folder/.hidden.md',
+	'folder/.hidden/',
+	'folder/.hidden/inner.md',
+	'folder/note.md',
+	'root.md',
+].toSorted();
+
+async function listedKeys(vault: VaultHarness): Promise<Array<string>> {
+	const stats = await vault.fs.list('/', () => 'advance');
+	return stats.map(({ key }) => key).toSorted();
+}
+
+test('list should report hidden entries the file tree omits', async () => {
+	const vault = createVaultStub(HIDDEN_OPTIONS);
+
+	expect(await listedKeys(vault)).toStrictEqual(HIDDEN_KEYS);
+	expect(vault.calls.list.toSorted()).toStrictEqual(['/', 'folder', 'folder/.hidden']);
+});
+
+test('LIST should keep using the file tree when the caller does not opt out', async () => {
+	const vault = createVaultStub(HIDDEN_OPTIONS);
+
+	expect(await vault.request({ key: 'folder/', method: 'LIST' })).toStrictEqual({
+		files: ['folder/note.md'],
+		folders: [],
+	});
+	expect(vault.calls.list).toStrictEqual([]);
 });

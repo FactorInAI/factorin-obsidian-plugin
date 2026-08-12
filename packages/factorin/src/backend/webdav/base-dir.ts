@@ -25,7 +25,7 @@ function stripBaseDirFromStats(baseDir: string, stats: Array<Stat>) {
 
 class BaseDirRemoteFs implements WrappedFs {
 	constructor(
-		public readonly original: Fs,
+		readonly original: Fs,
 		private readonly baseDir: string,
 	) {}
 

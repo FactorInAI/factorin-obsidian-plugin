@@ -12,12 +12,12 @@ import type {
 	RemoteRequestMiddlewareEntry,
 } from '@hesprs/sync-engine-sdk';
 import type { App } from 'obsidian';
-import { digOriginal } from '@hesprs/sync-engine-sdk';
-import type { UrlStyle } from './s3/sigv4';
-import type { S3Translations } from './setting';
-import { en, zh } from './i18n';
+import { digOriginal, prefixWrapper } from '@hesprs/sync-engine-sdk';
+import type { UrlStyle } from '@/s3/sigv4';
+import type { S3Translations } from '@/setting';
+import { sigv4Middleware } from '@/s3/sigv4';
+import { en, zh, zhTW, ru } from './i18n';
 import s3BatchDeleteOptimizer from './optimizer';
-import prefixWrapper from './prefix';
 import { checkConnection } from './s3/check-connection';
 import S3Fs from './s3/fs';
 import s3Setting from './setting';
@@ -30,7 +30,10 @@ export type S3Settings = {
 	bucket: string;
 	urlStyle: UrlStyle;
 	prefix: string;
-	proxyUrl: string;
+	proxyUrl: {
+		enabled: boolean;
+		value: string;
+	};
 };
 
 export default class S3 {
@@ -50,20 +53,24 @@ export default class S3 {
 			settings: { remoteFs: string };
 		}>,
 	) {
-		if (!this.moduleSettings.prefix) this.moduleSettings.prefix = `${ctx.app.vault.getName()}/`;
 		ctx.registerI18n('en', en);
 		ctx.registerI18n('zh', zh);
+		ctx.registerI18n('zh-TW', zhTW);
+		ctx.registerI18n('ru', ru);
 	}
 
 	readonly moduleSettings: S3Settings = {
 		accessKeyId: '',
 		bucket: '',
 		endpoint: '',
-		prefix: '',
-		proxyUrl: '',
+		prefix: '/',
+		proxyUrl: {
+			enabled: false,
+			value: '',
+		},
 		region: 'us-east-1',
 		secretAccessKey: '',
-		urlStyle: 'virtual-hosted',
+		urlStyle: 'virtualHosted',
 	};
 
 	declare settings: Settings;
@@ -78,7 +85,6 @@ export default class S3 {
 			registerRemoteOptimizer,
 			registerRemoteRequestMiddleware,
 		} = this.ctx;
-
 		const resolveConfig = () => {
 			const { endpoint, region, accessKeyId, bucket, urlStyle, prefix } = this.moduleSettings;
 			const secretAccessKey = secretStorage.getSecret(this.moduleSettings.secretAccessKey);
@@ -86,56 +92,64 @@ export default class S3 {
 				throw new Error('Please configure S3 account!');
 			return { accessKeyId, bucket, endpoint, prefix, region, secretAccessKey, urlStyle };
 		};
-
+		const resolvePublicConfig = () => {
+			const { secretAccessKey: _, ...config } = resolveConfig();
+			return config;
+		};
 		this.cleanup.push(
 			registerRemoteFs('s3', {
-				checkConnection: (request) => {
-					const config = resolveConfig();
-					return checkConnection(config, request);
-				},
-				instantiate: (request) => new S3Fs({ ...resolveConfig(), request }),
+				checkConnection: (request) => checkConnection(resolvePublicConfig(), request),
+				instantiate: (request) => new S3Fs({ ...resolvePublicConfig(), request }),
 				prettyName: () => translate('s3'),
 			}),
 			registerRemoteFsWrapper({
 				apply: (fs) => {
 					if (digOriginal(fs) instanceof S3Fs)
-						return prefixWrapper(
-							fs,
-							this.moduleSettings.prefix || `${this.ctx.app.vault.getName()}/`,
-						);
+						return prefixWrapper(fs, this.moduleSettings.prefix);
 				},
-				priority: 11_500,
+				priority: 6298,
 			}),
 			registerRemoteOptimizer({
 				apply: s3BatchDeleteOptimizer,
-				priority: 500,
+				priority: 3343,
 			}),
-		);
-
-		// Proxy URL middleware — always registered; only active when S3 is selected and proxyUrl is set
-		this.cleanup.push(
 			registerRemoteRequestMiddleware({
 				apply: (request) => {
-					if (this.ctx.settings.remoteFs !== 's3') return undefined;
-					const proxyUrl = this.moduleSettings.proxyUrl;
-					if (!proxyUrl) return undefined;
+					if (this.ctx.settings.remoteFs !== 's3') return;
+					const { accessKeyId, region, secretAccessKey } = resolveConfig();
+					return sigv4Middleware(request, {
+						accessKeyId,
+						region,
+						secretAccessKey,
+						service: 's3',
+					});
+				},
+				priority: 304,
+			}),
+			registerRemoteRequestMiddleware({
+				apply: (request) => {
+					if (this.ctx.settings.remoteFs !== 's3') return;
+					const { value, enabled } = this.moduleSettings.proxyUrl;
+					if (!enabled) return;
+					let proxy: URL;
+					try {
+						proxy = new URL(value);
+					} catch {
+						throw new Error('Please enter a valid S3 proxy URL!');
+					}
 					return (params) => {
 						const originalUrl = typeof params === 'string' ? params : params.url;
 						const original = new URL(originalUrl);
-						const proxy = new URL(proxyUrl);
 						const rewritten = `${proxy.protocol}//${proxy.host}${original.pathname}${original.search}`;
 						if (typeof params === 'string') return request(rewritten);
 						return request({ ...params, url: rewritten });
 					};
 				},
-				priority: 500,
+				priority: 303,
 			}),
-		);
-
-		this.cleanup.push(
 			registerSetting({
 				apply: (el) => s3Setting(el, this.ctx, this.moduleSettings),
-				priority: 749,
+				priority: 604,
 			}),
 		);
 	};

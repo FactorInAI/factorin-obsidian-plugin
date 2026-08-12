@@ -171,7 +171,7 @@ export function registerFactorinBackend(
 			 * FS that was, by construction, instantiated from a resolvable config.
 			 */
 			apply: (fs) => {
-				if (!(digOriginal(fs) instanceof WebdavFs)) return undefined;
+				if (!(digOriginal(fs) instanceof WebdavFs)) return;
 				/*
 				 * Empty base directory = sync at the account root. The wrapper exists to
 				 * prepend a prefix and strip it back off returned keys; with no prefix it

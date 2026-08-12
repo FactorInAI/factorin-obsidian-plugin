@@ -41,7 +41,7 @@ export const notices: Array<string> = [];
  * `click`) so tests can drive the UI without a DOM.
  */
 export class TextStub {
-	changed: (value: string) => void = () => undefined;
+	changed: (value: string) => void = () => {};
 	inputEl = { type: 'text' };
 	placeholder = '';
 
@@ -57,7 +57,7 @@ export class TextStub {
 }
 
 export class ButtonStub {
-	click: () => unknown = () => undefined;
+	click: () => unknown = () => {};
 	cta = false;
 	disabled = false;
 	text = '';
@@ -90,7 +90,7 @@ export class ButtonStub {
 }
 
 export class DropdownStub {
-	changed: (value: string) => unknown = () => undefined;
+	changed: (value: string) => unknown = () => {};
 	options: Array<[string, string]> = [];
 	value = '';
 
@@ -171,7 +171,7 @@ void mock.module('obsidian', () => ({
 		}
 
 		hide() {
-			return undefined;
+			return;
 		}
 	},
 	Setting: SettingStub,

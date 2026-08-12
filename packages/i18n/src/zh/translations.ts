@@ -4,7 +4,6 @@ const zh: Translations = {
 	add: '添加',
 	addRecord: '添加记录',
 	addSecretHeader: '添加机密请求头',
-	allRecordsCleared: '所有记录已清除',
 	asymmetricStorage: '非对称存储',
 	asymmetricStorageDescription: (frag) => {
 		frag.appendText('使用 ');
@@ -47,11 +46,10 @@ const zh: Translations = {
 	checkConnection: '测试连接',
 	checkConnectionFailed: '测试连接失败',
 	checkConnectionSuccess: '测试连接成功',
-	clearAllRecords: '清除所有记录',
+	clear: '清除',
 	clearRecords: '清除记录',
 	clearRecordsDescription:
 		'Sync Engine 会记录同步状态，以便在本地和远程文件之间解析同步操作。此选项允许您选择性地清除记录。警告：此操作很可能会导致数据丢失。',
-	clearVaultRecords: '清除库记录',
 	completed: '已完成',
 	completedNoop: '已是最新状态',
 	configurations: '配置',
@@ -61,7 +59,19 @@ const zh: Translations = {
 	confirmDeleteInAutoSync: '自动同步时确认删除',
 	confirmDeleteInAutoSyncDescription:
 		'在自动触发的同步过程中，显示将被删除的本地文件的确认提示。您可以选择删除或重新上传它们。',
-	confirmTasksDescription: '请确认以下操作。',
+	confirmTasksDescription: (frag) => {
+		frag.appendText('请确认以下操作：');
+		frag.createSpan({ cls: 'color-[--color-green] font-bold', text: '绿色' });
+		frag.appendText(' 图标表示本地操作；');
+		frag.createSpan({ cls: 'color-[--color-blue] font-bold', text: '蓝色' });
+		frag.appendText(' 表示远程操作；');
+		frag.createSpan({ cls: 'color-[--color-red] font-bold', text: '红色' });
+		frag.appendText(' 表示本地删除；');
+		frag.createSpan({ cls: 'color-[--color-pink] font-bold', text: '粉色' });
+		frag.appendText(' 表示远程删除；');
+		frag.createSpan({ cls: 'color-[--color-yellow] font-bold', text: '黄色' });
+		frag.appendText(' 则表示冲突解决。');
+	},
 	confirmTasksInSync: '手动同步时确认操作',
 	confirmTasksInSyncDescription: '显示待处理的操作并在确认后执行（不影响自动同步）。',
 	conflictResolveStrategy: '冲突解决策略',
@@ -80,7 +90,6 @@ const zh: Translations = {
 	development: '开发',
 	diffMatchPatch: '合并',
 	disableModule: '禁用模块',
-	disabled: '已禁用',
 	done: '完成',
 	download: '下载',
 	downloadModule: '下载模块',
@@ -90,13 +99,13 @@ const zh: Translations = {
 	editSources: '编辑源',
 	enable: '启用',
 	enableModule: '启用模块',
-	enabled: '已启用',
 	exclusionRules: '排除规则',
 	exclusionRulesDescription:
 		'匹配这些 Glob 模式的文件 / 文件夹将不会被同步。如果您想排除文件，请记得添加文件扩展名（例如 .md）。',
 	executing: '正在执行',
 	export: '导出',
-	exportLogsDescription: '将插件日志导出到库中的文件中。',
+	exportLogsDescription: '将插件日志导出到仓库中的文件。请在输入框中设置日志导出目录。',
+	exportLogsDirectoryPlaceholder: '设置日志导出的目录',
 	exportLogsFailed: '导出日志失败',
 	exportLogsToFile: '导出日志到文件',
 	failed: '失败',
@@ -175,10 +184,10 @@ const zh: Translations = {
 	noMatchingModulesFound: '未找到匹配的模块。',
 	noModulesAvailable: '没有可用模块。',
 	none: '无',
-	notInstalled: '未安装',
 	noticeStatusOnMobile: '移动端同步状态提示',
 	noticeStatusOnMobileDescription:
 		'同步进行时在移动设备上显示通知提示。在桌面端则会替换状态栏显示。',
+	official: '官方',
 	omittedInvalidEntry: '已忽略 {{count}} 条无效条目。',
 	openPanel: '打开面板',
 	realtimeSync: '实时同步',
@@ -188,6 +197,7 @@ const zh: Translations = {
 	realtimeSyncFastModeDescription:
 		'在实时同步过程中复用缓存数据并避免不必要的远程探测，以加速同步。',
 	realtimeSyncPlaceholder: '输入同步延迟（例如 500ms, 5s）',
+	recordsCleared: '记录已清除',
 	remoteMigration: '远程迁移',
 	remove: '移除',
 	removeLocal: '移除本地',
@@ -259,7 +269,6 @@ const zh: Translations = {
 	updateSourceDescription: '设置此模块接收更新的模块源。留空以禁用更新。',
 	updateSourcePlaceholder: 'https://example.com/modules.json',
 	upload: '上传',
-	vaultRecordsCleared: '库记录已清除',
 	walkingRemote: '正在探测远程文件',
 };
 

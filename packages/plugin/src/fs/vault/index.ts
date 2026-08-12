@@ -3,15 +3,26 @@ import type { ListReporter, RootFs } from '../interface';
 import type { VaultRequest } from './request';
 
 const TEMP_FOLDER = '.trash';
+const MAX_WRITE_TRIAL = 5;
 
 async function removeIfExists(fs: VaultFs, key: string, permanent?: boolean): Promise<void> {
 	if (await fs.exists(key)) await fs.delete(key, permanent);
 }
 
-async function getFileUid(fs: VaultFs, key: string): Promise<string> {
-	// Vault cache might be stale after a fresh write
-	const stat = await fs.stat(key, true);
-	if (stat.isDir) throw new Error(`File ${key} not found!`);
+async function getFileUid(fs: VaultFs, key: string): Promise<string>;
+async function getFileUid(
+	fs: VaultFs,
+	key: string,
+	expectedSize: number,
+): Promise<string | undefined>;
+async function getFileUid(
+	fs: VaultFs,
+	key: string,
+	expectedSize?: number,
+): Promise<string | undefined> {
+	const stat = await fs.stat(key);
+	if (stat.isDir) throw new Error(`File "${key}" not found!`);
+	if (expectedSize !== undefined && stat.size !== expectedSize) return undefined;
 	return stat.uid;
 }
 
@@ -34,8 +45,17 @@ export default class VaultFs implements RootFs {
 	}
 
 	async write(key: string, value: Binary): Promise<string> {
-		await this.request({ key, method: 'POST', value });
-		return getFileUid(this, key);
+		// https://github.com/hesprs/sync-engine/issues/178
+		// https://forum.obsidian.md/t/on-android-vault-create-intermittently-fails-to-write-file-content/102935
+		let uid: string | undefined;
+		let trial = 0;
+		do {
+			await this.request({ key, method: 'PUT', value });
+			uid = await getFileUid(this, key, value.byteLength);
+			trial++;
+		} while (!uid && trial < MAX_WRITE_TRIAL);
+		if (!uid) throw new Error('File write fails repeatedly, this is a known Android bug.');
+		return uid;
 	}
 
 	async writeStream(key: string, value: ReadableStream<Binary>): Promise<string> {
@@ -50,7 +70,7 @@ export default class VaultFs implements RootFs {
 			}
 			await removeIfExists(this, key);
 			await this.move(tempPath, key);
-			return getFileUid(this, key);
+			return await getFileUid(this, key);
 		} catch (error) {
 			await reader.cancel().catch(() => {});
 			await removeIfExists(this, tempPath, true);
@@ -76,13 +96,14 @@ export default class VaultFs implements RootFs {
 		return this.request({ key, method: 'EXISTS' });
 	}
 
-	async list(key: string, reporter: ListReporter, noCache = false): Promise<Array<Stat>> {
+	async list(key: string, reporter: ListReporter): Promise<Array<Stat>> {
 		const result: Array<Stat> = [];
 		let completed = 1;
 		let total = 1;
 		const visit = async (dir: string) => {
+			// https://github.com/hesprs/sync-engine/issues/222
 			const { files, folders } = await this.request({
-				headers: { noCache },
+				headers: { cached: false },
 				key: dir,
 				method: 'LIST',
 			});
@@ -111,12 +132,8 @@ export default class VaultFs implements RootFs {
 		return result;
 	}
 
-	async stat(key: string, noCache = false): Promise<Stat> {
-		const { type, mtime, size } = await this.request({
-			headers: { noCache },
-			key,
-			method: 'STAT',
-		});
+	async stat(key: string): Promise<Stat> {
+		const { type, mtime, size } = await this.request({ key, method: 'STAT' });
 		return type === 'file'
 			? { isDir: false, key, mtime, size, uid: `${mtime}~${size}` }
 			: { isDir: true, key };

@@ -421,7 +421,16 @@ export default class Factorin {
 		 * that need it: the decider's `prettyName` thunk and the settings host.
 		 * Sound because the kernel returns a string for every `factorin` key; see
 		 * `FactorinContextTranslate` in `./setting`.
+		 *
+		 * The cast is load-bearing: `Translate<any>` returns `string | DocumentFragment`,
+		 * which is not assignable to a `() => string` `prettyName` thunk. Upstream's v3
+		 * GA turned on oxlint's `typeAware` (`.oxlintrc.json`), whose
+		 * `no-unnecessary-type-assertion` misreads this narrowing as redundant — `any` is
+		 * bidirectionally assignable — and `oxlint --fix` strips it, breaking tsc. Disable
+		 * it here rather than in upstream's shared config. See FACTOR.IN.md § Taking an
+		 * upstream update.
 		 */
+		// oxlint-disable-next-line typescript/no-unnecessary-type-assertion
 		const translate = ctx.translate as FactorinSettingTranslate;
 		registerFactorinIcon();
 		this.hydrate();

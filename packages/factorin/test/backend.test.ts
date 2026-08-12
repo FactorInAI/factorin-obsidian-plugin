@@ -22,7 +22,7 @@ function createRequest(status = 207) {
 		return Promise.resolve({
 			bytes: () => emptyBinary,
 			headers: {},
-			json: () => undefined,
+			json: () => {},
 			status,
 			text: () => '',
 		});
@@ -192,12 +192,12 @@ describe('factorin base-directory wrapper', () => {
 	test('leaves a foreign FS alone', () => {
 		const { wrapper } = setup();
 		const foreign = {
-			delete: () => undefined,
+			delete: () => {},
 			exists: () => false,
 			getUid: () => 'foreign',
 			list: () => [] as Array<Stat>,
-			mkdir: () => undefined,
-			move: () => undefined,
+			mkdir: () => {},
+			move: () => {},
 			read: () => emptyBinary,
 			readStream: () => new ReadableStream<Binary>(),
 			stat: () => ({ isDir: true, key: '/' }),

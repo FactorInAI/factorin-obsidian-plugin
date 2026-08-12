@@ -1,5 +1,5 @@
 import type { Events, Translations } from '@';
-import type { App, Command, IconName } from 'obsidian';
+import type { App, Command, DataAdapter, IconName } from 'obsidian';
 import type { Ref } from 'synthkernel';
 import { Notice, Platform, setIcon } from 'obsidian';
 import { computed, ref } from 'synthkernel';
@@ -53,7 +53,7 @@ export default class Observability {
 			else if (stage === 'completedNoop')
 				return `${this.t('completedNoop')}${this.sinceLastSyncText()}`;
 			else if (stage === 'failed') return this.t('failed');
-			else return '';
+			return '';
 		},
 		{
 			deps: [
@@ -65,7 +65,7 @@ export default class Observability {
 		},
 	);
 
-	declare readonly settings: { noticeStatusOnMobile: boolean };
+	declare readonly settings: { noticeStatusOnMobile: boolean; exportLogsDirectory: string };
 	declare readonly i18n: {
 		startSync: string;
 		startNonInteractiveSync: string;
@@ -106,25 +106,27 @@ export default class Observability {
 			progressText,
 			walkProgress,
 			executionProgress,
+			setupStatus,
 		} = this;
-		const { requestSync, dispatch, isIdle, addRibbonIcon, on, addStatusBarItem } = ctx;
+		const { requestSync, dispatch, isIdle, addRibbonIcon, on } = ctx;
 		let totalSyncTasks = 0;
 		let completedTasks = 0;
 		let updateInterval: number | undefined;
 		let noticeTimeout: number | undefined;
 		let mobileSyncNotice: Notice | undefined;
-		const statusEl = addStatusBarItem();
-		setIcon(statusEl, 'refresh-cw');
-		const status = statusEl.createSpan({ cls: 'ml-1', text: t('idle') });
+
 		setupCommands();
+		setupStatus();
 
 		cleanupCallbacks.push(
 			on('syncStarted', () => {
 				syncStage('walkingRemote');
 				window.clearInterval(updateInterval);
 				sinceLastSyncText('');
-				if (settings.noticeStatusOnMobile && Platform.isMobile)
-					mobileSyncNotice = new Notice(progressText(), 0);
+				if (settings.noticeStatusOnMobile && Platform.isMobile) {
+					window.clearTimeout(noticeTimeout);
+					mobileSyncNotice ??= new Notice(progressText(), 0);
+				}
 			}),
 			on('requestConfirmDelete', () => syncStage('awaitingConfirmation')),
 			on('requestConfirmTasks', () => syncStage('awaitingConfirmation')),
@@ -174,10 +176,7 @@ export default class Observability {
 				walkProgress({ completed: 0, total: 1 });
 				executionProgress({ completed: 0, total: 0 });
 			}),
-			progressText.subscribe((text) => {
-				status.setText(text);
-				mobileSyncNotice?.setMessage(text);
-			}),
+			progressText.subscribe((text) => mobileSyncNotice?.setMessage(text)),
 			() => {
 				window.clearInterval(updateInterval);
 				window.clearTimeout(noticeTimeout);
@@ -196,15 +195,35 @@ export default class Observability {
 					if (idle) {
 						startIcon.removeAttribute('aria-disabled');
 						svgIcon.removeClass('animate-spin');
-						stopIcon.classList.add('hidden');
+						stopIcon.addClass('hidden');
 					} else {
 						startIcon.setAttr('aria-disabled', 'true');
 						svgIcon.addClass('animate-spin');
-						stopIcon.classList.remove('hidden');
+						stopIcon.removeClass('hidden');
 					}
 				},
 				{ immediate: true },
 			),
+		);
+	};
+
+	private readonly setupStatus = () => {
+		const { ctx, t, progressText } = this;
+		const { isIdle, addStatusBarItem } = ctx;
+		const statusEl = addStatusBarItem();
+		setIcon(statusEl, 'refresh-cw');
+		const status = statusEl.createSpan({ cls: 'ml-1', text: t('idle') });
+		this.cleanupCallbacks.push(
+			isIdle.subscribe(
+				(idle) => {
+					const icon = statusEl.firstElementChild;
+					if (!icon) return;
+					if (idle) icon.removeClass('animate-spin');
+					else icon.addClass('animate-spin');
+				},
+				{ immediate: true },
+			),
+			progressText.subscribe((text) => status.setText(text)),
 		);
 	};
 
@@ -269,13 +288,12 @@ export default class Observability {
 	private readonly exportLogs = async () => {
 		const { getLogs, app, dispatch, translate } = this.ctx;
 		const log = getLogs();
-		const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+		const timestamp = new Date().toISOString().replaceAll(/[:.]/gv, '-');
 		const fileName = `${timestamp}.md`;
-		const dirPath = 'Sync Engine Logs';
-		const filePath = `${dirPath}/${fileName}`;
+		const { exportLogsDirectory } = this.settings;
+		const filePath = `${exportLogsDirectory === '/' ? '' : exportLogsDirectory}${fileName}`;
 		try {
-			const folderExists = app.vault.getFolderByPath(dirPath);
-			if (!folderExists) await app.vault.createFolder(dirPath);
+			await mkdirRecursive(app.vault.adapter, exportLogsDirectory);
 			const file = await app.vault.create(filePath, log);
 			await app.workspace.getLeaf().openFile(file);
 		} catch (error) {
@@ -296,4 +314,14 @@ export default class Observability {
 		syncStage: this.syncStage,
 		walkProgress: this.walkProgress,
 	};
+}
+
+async function mkdirRecursive(adapter: DataAdapter, path: string): Promise<void> {
+	const parts = path.split('/');
+	let currentPath = '';
+	for (const part of parts) {
+		if (!part) return;
+		currentPath = currentPath ? `${currentPath}/${part}` : part;
+		if (!(await adapter.exists(currentPath))) await adapter.mkdir(currentPath);
+	}
 }

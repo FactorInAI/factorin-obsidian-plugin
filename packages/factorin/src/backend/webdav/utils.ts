@@ -1,3 +1,4 @@
+import { encodeUrl } from '@repo/shared/path';
 import type { Stat } from './types';
 
 export function getAuthorization(username: string, password: string) {
@@ -17,7 +18,7 @@ export function getFileUid(stat: Stat, key: string) {
 }
 
 export function buildUrl(endpoint: string, key: string) {
-	const encodedPath = key.split('/').map(encodeURIComponent).join('/');
+	const encodedPath = encodeUrl(key);
 	if (key === '/') return `${endpoint}/`;
 	return `${endpoint}${encodedPath.startsWith('/') ? encodedPath : `/${encodedPath}`}`;
 }
