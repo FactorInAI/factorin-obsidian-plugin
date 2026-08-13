@@ -38,6 +38,11 @@ jobs:
       - name: Build plugin
         run: bun build:plugin
 
+      # Factor.In — FORK EDIT. Fail the release if the branded neutering regressed
+      # (upstream identifiers leaked into main.js). See FACTOR.IN.md step 7-8.
+      - name: Verify clean bundle
+        run: bun scripts/assert-clean-bundle.ts
+
       - name: Attest plugin artifacts
         uses: actions/attest@v4
         with:
