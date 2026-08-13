@@ -8,6 +8,64 @@ const dev = process.env.MODE === 'dev';
 const buildingPlugin = process.env.BUILD === 'plugin';
 const dtsPass = process.env.PASS === 'dts';
 
+/*
+ * Factor.In — FORK EDIT. Redirect upstream's remote-module executor
+ * (`test/e2e-utils.ts`, imported as `$/e2e-utils`) to an owned stub so the
+ * `import(URL.createObjectURL(blob))` primitive never lands in `main.js`. The alias
+ * applies to the bundle only; tsc still resolves the real file, so types are unchanged.
+ * Runs from cwd `packages/plugin` (see `build:plugin`), matching the relative paths below.
+ */
+const NO_REMOTE_LOADER = `${process.cwd()}/src/factorin-no-remote-loader.ts`;
+
+const redirectRemoteLoader = {
+	enforce: 'pre' as const,
+	name: 'factorin-redirect-remote-loader',
+	resolveId(source: string) {
+		return source === '$/e2e-utils' ? NO_REMOTE_LOADER : undefined;
+	},
+};
+
+/*
+ * Factor.In — FORK EDIT. Strip the upstream module CDN host from the shipped bundle.
+ * `sync.consensia.cc` appears in `en.ts` (a doc link) and `Extensibility.ts`
+ * (`OFFICIAL_SOURCE` + the legacy-migration URLs); none are fetched in the branded
+ * build (module sources are empty and the executor above is stubbed), but a Factor.In
+ * product should not ship a competitor's domain. Rewritten to an obviously-inert
+ * sentinel host in the final chunk — never resolved or fetched, so the dead URLs read
+ * as self-documenting (`…does.not.load.remote/modules.json`) rather than a
+ * real-looking endpoint.
+ */
+const INERT_MODULE_HOST = 'factor.in.does.not.load.remote';
+const stripUpstreamModuleHost = {
+	name: 'factorin-strip-upstream-module-host',
+	renderChunk(code: string) {
+		return code.includes('sync.consensia.cc')
+			? code.replaceAll('sync.consensia.cc', INERT_MODULE_HOST)
+			: undefined;
+	},
+};
+
+/*
+ * Factor.In — FORK EDIT. Rebrand upstream's product name out of the shipped bundle.
+ * "Sync Engine" leaks into user-facing prose — settings descriptions (`en.ts`) and
+ * thrown error messages (`Bootstrap.ts`, `fs/wrappers/asymmetric-storage.ts`). Rewriting
+ * it in the final chunk leaves those upstream files unedited (low merge surface) and
+ * auto-catches any new user-facing "Sync Engine" string a future merge adds. Safe because
+ * a space cannot appear in a JS identifier, so the match only ever hits display strings.
+ * Case-sensitive by design; the branding sweep (FACTOR.IN.md step 7) still greps *source*
+ * for other spellings. Deliberately NOT touched: `sync-engine` (hyphen) — those are
+ * load-bearing internals, never user-visible: CSS class names that must match `styles.css`,
+ * and `STORAGE_NAME`, the persisted IndexedDB namespace (renaming it orphans user data).
+ */
+const rebrandUserFacingText = {
+	name: 'factorin-rebrand-user-facing-text',
+	renderChunk(code: string) {
+		return code.includes('Sync Engine')
+			? code.replaceAll('Sync Engine', 'Factor.In')
+			: undefined;
+	},
+};
+
 const sharedConfig = defineConfig({
 	deps: { neverBundle: ['obsidian'], onlyBundle: false },
 	minify: true,
@@ -46,7 +104,14 @@ const pluginConfig = defineConfig({
 	outputOptions: { codeSplitting: false },
 	platform: 'browser',
 	// Fixes SolidJS cannot attach eventListeners to elements existing on another window
-	plugins: [solid({ solid: { delegateEvents: false } })],
+	// Factor.In — FORK EDIT: `redirectRemoteLoader` + `stripUpstreamModuleHost`
+	// + `rebrandUserFacingText` (see above).
+	plugins: [
+		redirectRemoteLoader,
+		solid({ solid: { delegateEvents: false } }),
+		stripUpstreamModuleHost,
+		rebrandUserFacingText,
+	],
 	target: 'es2024',
 });
 

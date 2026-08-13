@@ -165,7 +165,14 @@ export default class SyncEngine extends Plugin {
 			preMerge,
 		}).__assign__({ settings });
 		this.settings = this.context.settings;
-		await this.context.loadAllModules();
+		/*
+		 * Factor.In — FORK EDIT. Upstream calls `loadAllModules()` here — Extensibility's
+		 * startup scan of `<vault>/.obsidian/plugins/sync-engine/modules` that `mkdir`s
+		 * that (foreign, non-Factor.In) folder and downloads/`import()`s any installed
+		 * module JS. The branded build ships no downloadable modules, so this only created
+		 * a stray `sync-engine/` folder and kept a side-load execution path live. Dropped:
+		 * the Extensibility module stays registered (types intact), it just never scans.
+		 */
 		this.context.addSettingTab(this);
 		for (const module of this.allModules) {
 			const instance = this.context.__getModule__(module);

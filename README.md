@@ -35,7 +35,7 @@ Two things, one plugin:
 The plugin is not in Obsidian's community plugin store yet. Install a build manually:
 
 1. Download `main.js`, `manifest.json` and `styles.css` from a Factor.In Obsidian release.
-2. Copy them into `<your vault>/.obsidian/plugins/factorin-obsidian-plugin/`.
+2. Copy them into `<your vault>/.obsidian/plugins/factorin/`.
 3. Restart Obsidian, open **Settings → Community plugins**, and enable **Factor.In Obsidian**.
 
 To build from source instead, see [FACTOR.IN.md](./FACTOR.IN.md).

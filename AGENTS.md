@@ -2,7 +2,7 @@ This is the monorepo for an extensible Obsidian syncing plugin to sync vault fil
 
 ## Context
 
-This repository is the **Factor.In fork** of this monorepo, published as the Obsidian plugin **Factor.In Obsidian** (`factorin-obsidian-plugin`). Read `FACTOR.IN.md` before merging from upstream, touching any branding file (`manifest.json`, `versions.json`, `package.json`, `README.md`), or cutting a release — it lists the Factor.In-owned files, the files this fork deletes, the versioning scheme, and the one-time `git config merge.ours.driver true` setup every clone needs.
+This repository is the **Factor.In fork** of this monorepo, published as the Obsidian plugin **Factor.In Obsidian** (`factorin`). Read `FACTOR.IN.md` before merging from upstream, touching any branding file (`manifest.json`, `versions.json`, `package.json`, `README.md`), or cutting a release — it lists the Factor.In-owned files, the files this fork deletes, the versioning scheme, and the one-time `git config merge.ours.driver true` setup every clone needs.
 
 `blueprint/` at the project root contains the canonical spec of this project. Read this when touching sophisticated parts in plugin core.
 
