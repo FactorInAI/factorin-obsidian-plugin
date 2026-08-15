@@ -276,8 +276,10 @@ export type FactorinWorkflowWatch = {
  * (a revoked token will never start working, and it is the same signal the
  * startup re-auth branches on), while any other error keeps the last-known state
  * and retries with the delay doubled up to `backoffCapMs`, resetting on the next
- * success. `cancel()` resolves `done` with `undefined` rather than rejecting, so
- * a fire-and-forget caller cannot be handed an unhandled rejection.
+ * success. An error *thrown by `onUpdate`* also rejects `done` and ends the
+ * watch — swallowing it would hide a caller bug, and retrying would replay it.
+ * `cancel()` resolves `done` with `undefined` rather than rejecting, so a
+ * fire-and-forget caller cannot be handed an unhandled rejection.
  */
 export function watchWorkflowRun(
 	token: string,
@@ -319,7 +321,14 @@ export function watchWorkflowRun(
 		if (cancelled) return;
 		if (run) {
 			delay = intervalMs;
-			onUpdate?.(run);
+			try {
+				onUpdate?.(run);
+			} catch (error) {
+				// A throwing callback would otherwise stall the watch with `done`
+				// forever pending — reject instead, keeping "done always settles".
+				fail(error);
+				return;
+			}
 			if (TERMINAL_STATUSES.has(run.status)) {
 				settle(run);
 				return;

@@ -357,6 +357,25 @@ describe('watchWorkflowRun', () => {
 	});
 
 	/*
+	 * Without this, a throwing callback would kill the poll loop with `done`
+	 * forever pending — the one way a watch could stall silently.
+	 */
+	test('an onUpdate that throws rejects done and ends the watch', async () => {
+		replyWith({ json: run({ status: 'running' }), status: 200 });
+		const watch = watchWorkflowRun(
+			'fi_x',
+			'wf_1',
+			() => {
+				throw new Error('listener bug');
+			},
+			FAST_WATCH,
+		);
+		await expect(watch.done).rejects.toThrow('listener bug');
+		await Bun.sleep(20);
+		expect(requestUrlCalls).toHaveLength(1);
+	});
+
+	/*
 	 * A revoked token never starts working again, so retrying is pointless noise —
 	 * and this is the same signal the startup re-auth (§6.3) disconnects on.
 	 */
