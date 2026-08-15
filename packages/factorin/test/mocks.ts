@@ -12,9 +12,16 @@ import { mock } from 'bun:test';
  */
 const registeredIcons = new Map<string, string>();
 
-/** What `src/api/client.ts` passes to `requestUrl`, recorded per call. */
+/**
+ * What `src/api/` passes to `requestUrl`, recorded per call. `fetchBootstrap`
+ * only ever sets `headers`/`throw`/`url`; the writing endpoints in
+ * `src/api/workflows.ts` add the rest.
+ */
 export type RequestUrlCall = {
+	body?: string;
+	contentType?: string;
 	headers?: Record<string, string>;
+	method?: string;
 	throw?: boolean;
 	url: string;
 };
@@ -25,11 +32,18 @@ export type RequestUrlReply = { json?: unknown; status: number };
 /** Every `requestUrl` invocation since the last `length = 0` reset. */
 export const requestUrlCalls: Array<RequestUrlCall> = [];
 
-let requestUrlReply: RequestUrlReply = { json: {}, status: 200 };
+const DEFAULT_REPLY: RequestUrlReply = { json: {}, status: 200 };
 
-/** Arm the next `requestUrl` call(s) with this reply. */
-export function replyWith(reply: RequestUrlReply) {
-	requestUrlReply = reply;
+let requestUrlReplies: Array<RequestUrlReply> = [DEFAULT_REPLY];
+
+/**
+ * Arm the next `requestUrl` call(s). Each call consumes the next reply and the
+ * last one sticks, so a single argument answers every call (what every
+ * single-round-trip test relies on) while a sequence drives multi-call flows
+ * such as the workflow poller — `replyWith(running, running, completed)`.
+ */
+export function replyWith(...replies: Array<RequestUrlReply>) {
+	requestUrlReplies = replies.length ? [...replies] : [DEFAULT_REPLY];
 }
 
 /** Messages shown via `new Notice(...)`, oldest first. */
@@ -180,7 +194,9 @@ void mock.module('obsidian', () => ({
 	},
 	requestUrl: async (params: RequestUrlCall): Promise<RequestUrlReply> => {
 		requestUrlCalls.push(params);
-		return requestUrlReply;
+		const reply = requestUrlReplies[0];
+		if (requestUrlReplies.length > 1) requestUrlReplies.shift();
+		return reply;
 	},
 }));
 
