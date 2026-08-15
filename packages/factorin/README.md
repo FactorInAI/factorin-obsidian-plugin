@@ -28,8 +28,10 @@ contacts `sync.consensia.cc`.
 Today it registers its i18n resources, the Factor.In icon, and the single first-party
 `factorin` remote FS — the vendored WebDAV FS core under `src/backend/webdav/` (see
 `VENDORED.md` there), pointed at the account's Drive endpoint by `src/backend/index.ts`.
-The API-token settings section that _populates_ that configuration, and the workflow UI,
-land in later milestones.
+The API-token settings section that _populates_ that configuration lives in
+`src/setting.ts`, driven by the REST client under `src/api/`. The workflow **client
+layer** (`src/api/workflows.ts`) has landed; the workflow **UI** — commands, modal,
+status surface — lands in a later milestone.
 
 ### The backend, in one paragraph
 
@@ -114,17 +116,32 @@ packages/factorin/
 ├── assets/            brand assets — see assets/README.md
 ├── src/
 │   ├── index.ts       the module class (default export)
+│   ├── config.ts      server-driven setting fallbacks + pinned constants
 │   ├── i18n.ts        translation resources, registered via ctx.registerI18n
 │   ├── icon.ts        the Factor.In brandmark, inlined as an Obsidian icon
-│   └── backend/
-│       ├── index.ts   the `factorin` remote FS: registration + lazy credentials
-│       └── webdav/    vendored WebDAV FS core — READ VENDORED.md BEFORE EDITING
+│   ├── setting.ts     the API-token settings section (connect / account flow)
+│   ├── api/
+│   │   ├── client.ts     `GET /me` — the bootstrap, plus FACTORIN_API_BASE
+│   │   ├── types.ts      normalized (camelCase) shapes for the whole API layer
+│   │   └── workflows.ts  `/workflows` — trigger, list, read, stop, and the poller
+│   ├── backend/
+│   │   ├── index.ts   the `factorin` remote FS: registration + lazy credentials
+│   │   └── webdav/    vendored WebDAV FS core — READ VENDORED.md BEFORE EDITING
+│   └── sync/
+│       └── pull-only.ts  the decider that honors a `drive: 'read'` token
 └── test/
+    ├── mocks.ts           the `--preload` module mock: obsidian + requestUrl spy
     ├── backend-context.ts a recording stand-in for the kernel context slice
+    ├── module-context.ts  the same, for the module class
     ├── test-kit.ts        vendored copy of the SDK's test kit
     ├── fs-webdav.test.ts  ┐ vendored upstream WebDAV tests
     └── base-dir.test.ts   ┘
 ```
+
+The remaining `test/*.test.ts` files mirror either a source file (`api-client`,
+`workflows`, `setting`, `backend`, `pull-only`, `i18n`, `index`) or a flow that
+crosses several (`connect-flow`, `startup-reauth`). Run them with `bun tests`, never
+`bun test` — the suite needs `mocks.ts` preloaded.
 
 `src/backend/webdav/` is upstream's code, pinned. Everything in it except `types.ts`
 is byte-identical to `packages/webdav/src/` apart from import specifiers, and that
