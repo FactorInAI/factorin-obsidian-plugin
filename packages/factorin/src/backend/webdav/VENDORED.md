@@ -23,13 +23,13 @@ lifecycle around it is ours.
 
 ## The pin
 
-|                     |                                          |
-| ------------------- | ---------------------------------------- |
-| Upstream repository | `https://github.com/hesprs/sync-engine`  |
-| Branch              | `main`                                    |
-| Commit              | `b942277`                                 |
-| Version             | `3.0.5`                                   |
-| Source path         | `packages/webdav/src/`                    |
+|                     |                                         |
+| ------------------- | --------------------------------------- |
+| Upstream repository | `https://github.com/hesprs/sync-engine` |
+| Branch              | `main`                                  |
+| Commit              | `b942277`                               |
+| Version             | `3.0.5`                                 |
+| Source path         | `packages/webdav/src/`                  |
 
 That is the repository's recorded upstream base — `factorin.upstream` in the root
 `package.json`, and the reset commit named in `FACTOR.IN.md` § "History: the pre-v3
