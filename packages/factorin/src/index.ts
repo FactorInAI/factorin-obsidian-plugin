@@ -4,6 +4,7 @@ import type { FactorinBackendContext, FactorinBackendSettings } from './backend'
 import type { FactorinServerConfig } from './config';
 import type { FactorinContextTranslate, FactorinSettingTranslate } from './setting';
 import type { FactorinPullOnlyContext } from './sync/pull-only';
+import type { FactorinWorkflowUiContext } from './workflow-ui';
 import { FactorinAuthError, fetchBootstrap, pickDefaultAccount } from './api/client';
 import { registerFactorinBackend } from './backend';
 import { FACTORIN_CONFIG_FALLBACKS, SUPPRESSED_UPSTREAM_SETTING_PRIORITIES } from './config';
@@ -11,6 +12,7 @@ import { en, zh } from './i18n';
 import { registerFactorinIcon } from './icon';
 import factorinSetting from './setting';
 import { FACTORIN_PULL_ONLY_DECIDER, registerPullOnlyDecider } from './sync/pull-only';
+import { FactorinWorkflowUi } from './workflow-ui';
 
 /*
  * Re-exported so the plugin's onload (packages/plugin/src/index.ts) can seed its
@@ -68,7 +70,9 @@ export type FactorinTranslationResource = Record<string, string>;
  * `Context` / `SelectFromContext` / `Settings` / `Translations`.
  */
 type FactorinContext = FactorinBackendContext &
-	FactorinPullOnlyContext & {
+	FactorinPullOnlyContext &
+	// The command/ribbon/status-bar/CSS members behind the §8 workflow UI.
+	FactorinWorkflowUiContext & {
 		registerI18n: (locale: FactorinLanguageCode, resource: FactorinTranslationResource) => void;
 		registerSetting: (entry: {
 			apply: (el: HTMLElement) => void;
@@ -441,8 +445,25 @@ export default class Factorin {
 		 * for the ordering against the scheduler's startup sync.
 		 */
 		if (!this.permissions) this.startupReauth = this.reauthenticate();
+		/*
+		 * The §8 workflow UI. `connected` reads the persisted token key, which is
+		 * what distinguishes the §6.3 "permissions not yet known" startup window
+		 * (token stored, `/me` in flight — keep the commands offered) from a vault
+		 * that was never connected (hide them). `token` mirrors `reauthenticate`'s
+		 * `|| FACTORIN_TOKEN_KEY` fallback for the same wiped-config reason.
+		 */
+		const workflowUi = new FactorinWorkflowUi(ctx, {
+			accountSlug: () => this.moduleSettings.accountSlug,
+			connected: () => Boolean(this.moduleSettings.tokenKey),
+			permissions: () => this.permissions,
+			// `''` (a disconnect's overwrite) is falsy, so the UI treats it as absent.
+			token: () =>
+				ctx.app.secretStorage.getSecret(this.moduleSettings.tokenKey || FACTORIN_TOKEN_KEY),
+			translate,
+		});
 		this.cleanup.push(
 			...registerFactorinBackend(ctx, this.moduleSettings),
+			...workflowUi.register(),
 			registerPullOnlyDecider(ctx, () => translate('factorinPullOnly')),
 			ctx.registerSetting({
 				/*

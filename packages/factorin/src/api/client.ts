@@ -44,6 +44,15 @@ export class FactorinAuthError extends Error {
 }
 
 /**
+ * The one user-facing message for a token the server rejected. Shared so every
+ * endpoint — `/me` here, `/workflows` in `./workflows` — throws the *identical*
+ * {@link FactorinAuthError}; the UI layer branches on the class and translates
+ * via `factorinTokenRejected`, never by matching this string.
+ */
+export const FACTORIN_TOKEN_REJECTED =
+	'Factor.In rejected the token. Check it was copied whole and not revoked.';
+
+/**
  * Fetch the bootstrap: the user, the token's granted permissions, and the
  * accounts (with Drive URLs) the token can reach — `GET /me`.
  *
@@ -58,9 +67,7 @@ export async function fetchBootstrap(token: string): Promise<FactorinBootstrap> 
 		url: `${FACTORIN_API_BASE}/me`,
 	});
 	if (response.status === 401 || response.status === 403)
-		throw new FactorinAuthError(
-			'Factor.In rejected the token. Check it was copied whole and not revoked.',
-		);
+		throw new FactorinAuthError(FACTORIN_TOKEN_REJECTED);
 	if (response.status !== 200) throw new Error(`Factor.In API error: ${response.status}`);
 	return normalizeBootstrap(response.json as WireBootstrap);
 }
