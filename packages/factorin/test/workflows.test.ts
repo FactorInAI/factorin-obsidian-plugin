@@ -332,6 +332,19 @@ describe('watchWorkflowRun', () => {
 		expect(requestUrlCalls).toHaveLength(settled);
 	});
 
+	/*
+	 * "Watch until I see X, then stop" is the obvious caller, and it cancels from
+	 * inside the callback — the one moment there is no armed timer for `cancel()`
+	 * to clear, so the poll loop has to notice on its way out instead.
+	 */
+	test('cancel() from inside onUpdate arms no further poll', async () => {
+		replyWith({ json: run({ status: 'running' }), status: 200 });
+		const watch = watchWorkflowRun('fi_x', 'wf_1', () => watch.cancel(), FAST_WATCH);
+		expect(await watch.done).toBeUndefined();
+		await Bun.sleep(20);
+		expect(requestUrlCalls).toHaveLength(1);
+	});
+
 	test('cancel() is idempotent, including after the run finished', async () => {
 		replyWith({ json: run({ status: 'completed' }), status: 200 });
 		const watch = watchWorkflowRun('fi_x', 'wf_1', undefined, FAST_WATCH);

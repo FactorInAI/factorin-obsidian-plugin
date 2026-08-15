@@ -325,6 +325,13 @@ export function watchWorkflowRun(
 				return;
 			}
 		}
+		/*
+		 * Checked once more because `onUpdate` ran synchronously just above and is
+		 * allowed to `cancel()` — "watch until I see X" is the obvious caller. At
+		 * that moment no timer exists yet for `cancel()` to clear, so without this
+		 * the next one would still be armed and would fire one more request.
+		 */
+		if (cancelled) return;
 		const timer = setTimeout(() => {
 			cancelTimer = undefined;
 			void poll();
