@@ -121,6 +121,7 @@ export class ModalStub {
 
 	open() {
 		this.opened = true;
+		openedModals.push(this);
 		(this as { onOpen?: () => void }).onOpen?.();
 	}
 
@@ -129,6 +130,9 @@ export class ModalStub {
 		return this;
 	}
 }
+
+/** Every `Modal` `open()`ed since the last `length = 0` reset, oldest first. */
+export const openedModals: Array<ModalStub> = [];
 
 /**
  * Component stubs behind `SettingStub`. Each records the chained configuration
